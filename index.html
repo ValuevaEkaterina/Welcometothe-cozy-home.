@@ -1,0 +1,231 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Домашний уют — товары для дома</title>
+<style>
+  :root{
+    --bg:#f5f2ec; --card:#fff; --ink:#2b2620;
+    --muted:#7a736a; --accent:#b3541e; --accent-soft:#f3e3d8;
+    --line:#e4ddd3; --ok:#2e7d4f;
+  }
+  *{box-sizing:border-box}
+  body{margin:0;font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;background:var(--bg);color:var(--ink)}
+  header{position:sticky;top:0;z-index:20;background:#fff;border-bottom:1px solid var(--line);padding:14px 20px;display:flex;align-items:center;gap:16px;flex-wrap:wrap}
+  header h1{margin:0;font-size:20px;letter-spacing:.3px}
+  .search{flex:1;min-width:180px;display:flex;gap:8px}
+  .search input{flex:1;padding:9px 12px;border:1px solid var(--line);border-radius:8px;font-size:15px;background:#fff}
+  .search input:focus{outline:2px solid var(--accent-soft);border-color:var(--accent)}
+  .cart-btn{position:relative;background:var(--accent);color:#fff;border:none;border-radius:8px;padding:9px 16px;font-size:15px;cursor:pointer}
+  .cart-btn .count{position:absolute;top:-6px;right:-6px;background:#2b2620;color:#fff;border-radius:50%;min-width:20px;height:20px;font-size:12px;display:flex;align-items:center;justify-content:center;padding:0 4px}
+  nav{display:flex;gap:8px;padding:12px 20px;flex-wrap:wrap;background:#fff;border-bottom:1px solid var(--line)}
+  nav button{padding:7px 14px;border:1px solid var(--line);background:#fff;border-radius:20px;font-size:14px;cursor:pointer;color:var(--ink)}
+  nav button.active{background:var(--accent);border-color:var(--accent);color:#fff}
+  main{max-width:1100px;margin:0 auto;padding:24px 20px 60px}
+  .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(240px,1fr));gap:18px}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:16px;display:flex;flex-direction:column;gap:10px;transition:box-shadow .15s}
+  .card:hover{box-shadow:0 6px 18px rgba(43,38,32,.10)}
+  .card .img{height:150px;border-radius:10px;background:var(--accent-soft);display:flex;align-items:center;justify-content:center;font-size:38px}
+  .card h3{margin:0;font-size:16px;line-height:1.3}
+  .card .cat{color:var(--muted);font-size:13px;text-transform:uppercase;letter-spacing:.4px}
+  .card .price{font-weight:700;font-size:17px}
+  .card .price s{color:var(--muted);font-weight:400;font-size:14px;margin-right:6px}
+  .card .desc{color:var(--muted);font-size:13.5px;line-height:1.45;flex:1}
+  .card .add{background:var(--accent);color:#fff;border:none;border-radius:8px;padding:9px;font-size:14px;cursor:pointer;font-weight:600}
+  .card .add:disabled{background:var(--line);color:var(--muted);cursor:not-allowed}
+  .empty{text-align:center;color:var(--muted);padding:60px 20px;grid-column:1/-1}
+  aside{position:fixed;right:-340px;top:0;width:320px;height:100vh;background:#fff;border-left:1px solid var(--line);padding:20px;overflow-y:auto;transition:right .25s ease;z-index:30;box-shadow:-10px 0 30px rgba(0,0,0,.08)}
+  aside.open{right:0}
+  aside h2{margin-top:0;font-size:18px}
+  aside .item{display:flex;justify-content:space-between;gap:10px;padding:9px 0;border-bottom:1px solid var(--line);font-size:14px}
+  aside .item .x{background:none;border:none;color:var(--muted);cursor:pointer;font-size:16px;padding:0 4px}
+  aside .total{font-weight:700;font-size:17px;margin:14px 0}
+  aside .checkout{width:100%;background:var(--accent);color:#fff;border:none;border-radius:8px;padding:12px;font-size:15px;font-weight:600;cursor:pointer}
+  aside .close{background:none;border:none;font-size:22px;cursor:pointer;color:var(--muted);float:right}
+  .overlay{position:fixed;inset:0;background:rgba(43,38,32,.35);display:none;z-index:25}
+  .overlay.show{display:block}
+  @media(max-width:640px){aside{width:100%;right:-100%} .search{flex-direction:column}}
+</style>
+</head>
+<body>
+<header>
+  <h1>Домашний уют</h1>
+  <div class="search">
+    <input id="q" type="search" placeholder="Поиск: плед, кружка, лампа…">
+  </div>
+  <button class="cart-btn" id="cartToggle">🛒 Корзина <span class="count" id="cartCount">0</span></button>
+</header>
+<nav id="filters"></nav>
+<main>
+  <div class="grid" id="grid"></div>
+</main>
+<div class="overlay" id="overlay"></div>
+<aside id="cartPanel">
+  <button class="close" id="cartClose">×</button>
+  <h2>Корзина</h2>
+  <div id="cartLines"></div>
+  <div class="total" id="cartTotal"></div>
+  <button class="checkout" id="checkout">Оформить заказ</button>
+</aside>
+<script>
+const PRODUCTS = [
+  {id:1, name:"Плед из мягкого хлопка", cat:"Текстиль", price:2490, old:3190, emoji:"🧺", desc:"Дышащий хлопок 220 г/м², не скатывается после стирки. Серый, 140×200 см."},
+  {id:2, name:"Кружка с двойными стенками", cat:"Посуда", price:990, old:1290, emoji:"☕", desc:"350 мл, сохраняет тепло, не обжигает руки. Подходит для посудомойки."},
+  {id:3, name:"Настольная лампа LED", cat:"Свет", price:3290, old:0, emoji:"💡", desc:"3 уровня яркости, тёплый/нейтральный свет, USB-C, 5 Вт."},
+  {id:4, name:"Керамическая ваза", cat:"Декор", price:1890, old:2190, emoji:"🏺", desc:"Ручная глазурь, высота 24 см. Для сухих и живых веток."},
+  {id:5, name:"Набор полотенец (3 шт.)", cat:"Текстиль", price:1590, old:1890, emoji:"🧻", desc:"Махра 100% хлопок, 40×70 см. Молочный, пыльно-розовый, шалфей."},
+  {id:6, name:"банка для сыпучих 1,5 л", cat:"Кухня", price:790, old:990, emoji:"🫙", desc:"Стекло + бамбуковая крышка с силиконовым уплотнением."},
+  {id:7, name:"Свеча соевая «Лес»", cat:"Декор", price:1190, old:0, emoji:"🕯", desc:"Хлопковый фитиль, 45 ч горения. Кедр и мох."},
+  {id:8, name:"Поднос бамбуковый", cat:"Кухня", price:1290, old:1490, emoji:"🍽", desc:"30×40 см, приподнятые бортики, влагостойкая пропитка."},
+  {id:9, name:"Пробковый коврик для йоги", cat:"Текстиль", price:2990, old:3490, emoji:"🧘", desc:"6 мм, нескользящая основа, 183×61 см. Складывается в чехол."},
+  {id:10, name:"Дозатор для мыла", cat:"Ванная", price:690, old:890, emoji:"🧴", desc:"Керамика, матовая. Насос из нержавейки, не ржавеет."},
+  {id:11, name:"Держатель для полотенец", cat:"Ванная", price:1490, old:0, emoji:"🪝", desc:"Латунь, настенный, 4 крючка. Крепёж в комплекте."},
+  {id:12, name:"Гирлянда тёплая 2 м", cat:"Свет", price:1090, old:1390, emoji:"✨", desc:"20 LED, 8 режимов, питание от USB. Для полки и изголовья."},
+  {id:13, name:"Салатник глубокий", cat:"Посуда", price:1690, old:1990, emoji:"🥗", desc:"Штампованная керамика, 2,2 л. Микроволновка и посудомойка — можно."},
+  {id:14, name:"Рамка для фото 13×18", cat:"Декор", price:890, old:0, emoji:"🖼", desc:"Дерево, светлый дуб. Стекло в комплекте, настольная."},
+  {id:15, name:"Контейнер для завтрака", cat:"Кухня", price:990, old:1190, emoji:"🥡", desc:"Нержавейка 0,9 л, герметичная крышка. Не впитывает запахи."}
+];
+
+const catNames = ["Все","Текстиль","Посуда","Свет","Декор","Кухня","Ванная"];
+let activeCat = "Все";
+let cart = {}; // id -> qty
+let query = "";
+
+const $ = id => document.getElementById(id);
+const fmt = n => n.toLocaleString("ru-RU") + " ₽";
+
+function renderFilters(){
+  const nav = $("filters");
+  nav.innerHTML = catNames.map(c =>
+    `<button data-cat="${c}" class="${c===activeCat?"active":""}">${c}</button>`
+  ).join("");
+  nav.onclick = e => {
+    const b = e.target.closest("button");
+    if(!b) return;
+    activeCat = b.dataset.cat;
+    render();
+  };
+}
+
+function filtered(){
+  return PRODUCTS.filter(p =>
+    (activeCat==="Все" || p.cat===activeCat) &&
+    (query==="" || (p.name+" "+p.cat).toLowerCase().includes(query))
+  );
+}
+
+function renderGrid(){
+  const grid = $("grid");
+  const items = filtered();
+  if(!items.length){
+    grid.innerHTML = `<div class="empty">Ничего не найдено. Попробуйте другой запрос.</div>`;
+    return;
+  }
+  grid.innerHTML = items.map(p => `
+    <div class="card" data-id="${p.id}">
+      <div class="img">${p.emoji}</div>
+      <span class="cat">${p.cat}</span>
+      <h3>${p.name}</h3>
+      <div class="price">${p.old?`<s>${fmt(p.old)}</s>`:``}${fmt(p.price)}</div>
+      <p class="desc">${p.desc}</p>
+      <button class="add" ${cart[p.id]?"disabled":""}>${cart[p.id]?"В корзине":"В корзину"}</button>
+    </div>`).join("");
+  grid.onclick = e => {
+    const btn = e.target.closest(".add");
+    if(btn){
+      const card = btn.closest(".card");
+      addToCart(+card.dataset.id, btn);
+    }
+  };
+}
+
+function addToCart(id, btn){
+  if(cart[id]) return;
+  cart[id] = 1;
+  saveCart();
+  updateCartUI();
+  renderGrid();
+}
+
+function removeFromCart(id){
+  delete cart[id];
+  saveCart();
+  updateCartUI();
+  renderCartLines();
+  renderGrid();
+}
+
+function saveCart(){
+  localStorage.setItem("home.cart", JSON.stringify(cart));
+}
+function loadCart(){
+  try{ cart = JSON.parse(localStorage.getItem("home.cart")) || {}; }
+  catch(e){ cart = {}; }
+}
+
+function cartCount(){
+  return Object.values(cart).reduce((s,q)=>s+q,0);
+}
+function cartSum(){
+  return Object.entries(cart).reduce((s,[id,q])=>{
+    const p = PRODUCTS.find(x=>x.id===+id);
+    return s + (p?p.price*q:0);
+  },0);
+}
+
+function updateCartUI(){
+  $("cartCount").textContent = cartCount();
+}
+
+function renderCartLines(){
+  const lines = $("cartLines");
+  const ids = Object.keys(cart);
+  if(!ids.length){
+    lines.innerHTML = `<div class="empty" style="grid-column:auto;padding:20px 0">Корзина пуста.</div>`;
+    $("cartTotal").textContent = "";
+    return;
+  }
+  lines.innerHTML = ids.map(id=>{
+    const p = PRODUCTS.find(x=>x.id===+id);
+    if(!p) return "";
+    return `<div class="item">
+      <span>${p.emoji} ${p.name}</span>
+      <span>${fmt(p.price)} <button class="x" data-rm="${id}">×</button></span>
+    </div>`;
+  }).join("");
+  $("cartTotal").textContent = `Итого: ${fmt(cartSum())}`;
+  lines.onclick = e => {
+    const x = e.target.closest("[data-rm]");
+    if(x) removeFromCart(+x.dataset.rm);
+  };
+}
+
+function openCart(){ $("cartPanel").classList.add("open"); $("overlay").classList.add("show"); }
+function closeCart(){ $("cartPanel").classList.remove("open"); $("overlay").classList.remove("show"); }
+
+function render(){
+  renderFilters();
+  renderGrid();
+  updateCartUI();
+}
+
+$("q").addEventListener("input", e=>{
+  query = e.target.value.trim().toLowerCase();
+  renderGrid();
+});
+$("cartToggle").addEventListener("click", openCart);
+$("cartClose").addEventListener("click", closeCart);
+$("overlay").addEventListener("click", closeCart);
+$("checkout").addEventListener("click", ()=>{
+  if(!cartCount()){ alert("Корзина пуста."); return; }
+  alert(`Заказ оформлён (демо). Сумма: ${fmt(cartSum())}. Сейчас просто заглушка — корзину очищаю.`);
+  cart = {}; saveCart(); updateCartUI(); renderCartLines(); closeCart(); renderGrid();
+});
+
+loadCart();
+render();
+renderCartLines();
+</script>
+</body>
+</html>
